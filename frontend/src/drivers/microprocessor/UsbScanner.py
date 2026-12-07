@@ -160,7 +160,7 @@ class UsbScanner(ScannerInterface):
 
         with self._io_lock:
             if(not self.pending_commands and timediff >= serial_config.keep_alive_time):
-                self._write_to_microproc(KeepaliveCommand())
+                self._write_to_microproc(KeepaliveCommand().to_bytes())
 
     def _listen_microproc(self) -> None:
         try:

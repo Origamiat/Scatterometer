@@ -1,4 +1,4 @@
-serial_number_microprocessor: str = 'get number when we get chip'
+serial_number_microprocessor: str = "21637200"
 baud_rate: int = 921600 # irrelevant since we use the usb port and not serial 
 stop_bits = 1 # default value
 timeout = 1.0

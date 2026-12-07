@@ -3,10 +3,10 @@ from typing import ClassVar
 from drivers.microprocessor.MicroprocessorCommand import MicroprocessorCommandType
 from dataclasses import dataclass
 import struct
-from enum import Enum
+from enum import IntEnum
 from abc import ABC
 
-class MicroprocessorResponseType(Enum):
+class MicroprocessorResponseType(IntEnum):
     DATA = 1
     ERROR = 2
     ACK = 3

@@ -3,8 +3,9 @@ import itertools
 from typing import ClassVar
 import struct
 from dataclasses import dataclass, field
-from enum import Enum
-class MicroprocessorCommandType(Enum):
+from enum import IntEnum
+
+class MicroprocessorCommandType(IntEnum):
     # other basic commands get their own value < 10
     LASER = 1
     SENSOR = 2
@@ -57,7 +58,7 @@ class ScanCommand(MicroprocessorCommand):
     flags: int = 0
 
     def to_bytes(self) -> bytes:
-        return self.header_bytes() + struct.pack("<IB", self.command_type, self.sample_rate, self.flags)
+        return self.header_bytes() + struct.pack("<IB", self.sample_rate, self.flags)
 
 @dataclass(frozen=True)
 class CalibrateCommand(MicroprocessorCommand):
@@ -68,7 +69,7 @@ class CalibrateCommand(MicroprocessorCommand):
     flags: int = 0
 
     def to_bytes(self) -> bytes:
-        return self.header_bytes() + struct.pack("<IB", self.command_type, self.sample_rate, self.flags)
+        return self.header_bytes() + struct.pack("<IB", self.sample_rate, self.flags)
 
 @dataclass(frozen=True)
 class ConnectCommand(MicroprocessorCommand):
