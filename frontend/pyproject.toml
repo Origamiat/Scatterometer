@@ -13,7 +13,9 @@ dependencies = [
     "pyqtgraph>=0.13.3",   
     "pyserial>=3.5",       
     "numpy>=1.24.0", 
-    "qt-material"  
+    "qt-material",
+    "pylablib",
+    "pyft232"
 ]
 
 [project.optional-dependencies]
