@@ -1,4 +1,6 @@
 from abc import ABC, abstractmethod
+import queue
+from drivers.microprocessor.MicroprocessorOutput import MicroprocessorDataResponse
 
 class ScannerError(Exception):
     """Default scanner exception"""
@@ -11,6 +13,18 @@ class CommandTimeoutError(Exception):
 
 class ScannerInterface(ABC):
     """Defines the methods the wafer scanner should have"""
+
+    data_queue: queue.Queue[MicroprocessorDataResponse]
+    error_queue: queue.Queue[int]
+
+    @property
+    @abstractmethod
+    def is_connected(self) -> bool:
+        """Whether the scanner connection is active"""
+
+    @abstractmethod
+    def clear_queues(self) -> None:
+        """Clear any buffered data or error messages"""
 
     @abstractmethod
     def connect(self):
@@ -30,11 +44,11 @@ class ScannerInterface(ABC):
         """Immediately exit (assuming from a scan)"""
 
     @abstractmethod
-    def set_laser(self, bool):
+    def set_laser(self, enabled: bool) -> None:
         """Set laser to on/off"""
-    
+
     @abstractmethod
-    def set_sensor(self, bool):
+    def set_sensor(self, enabled: bool) -> None:
         """Set sensor to on/off"""
 
     @abstractmethod

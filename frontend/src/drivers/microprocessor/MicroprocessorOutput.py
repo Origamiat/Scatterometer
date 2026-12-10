@@ -5,6 +5,9 @@ from dataclasses import dataclass
 import struct
 from enum import IntEnum
 from abc import ABC
+# from __future__ import annotations
+from abc import ABC, abstractmethod
+import numpy as np
 
 class MicroprocessorResponseType(IntEnum):
     DATA = 1
@@ -16,8 +19,9 @@ class MicroprocessorResponse(ABC):
     response_type: ClassVar[MicroprocessorResponseType] 
 
     @classmethod
-    def from_bytes(self, msgBytes: bytes):
-        self.responseType = struct.unpack("<B", msgBytes)
+    @abstractmethod
+    def from_bytes(cls, output_bytes: bytes) -> MicroprocessorResponse:
+        ...
 
 @dataclass(frozen=True)
 class MicroprocessorDataResponse(MicroprocessorResponse):
@@ -26,15 +30,22 @@ class MicroprocessorDataResponse(MicroprocessorResponse):
     sample_packet_id: int 
     start_time: int
     sample_rate: int
-    intensities: tuple[int, ...]
+    intensities: np.ndarray
 
     @classmethod
     def from_bytes(cls, output_bytes) -> MicroprocessorDataResponse:
-        """Assumes response type bytes has already been extracted. It also assumes exactly 2048 measurements. 
+        """Assumes response type bytes has already been extracted. It also assumes exactly 1024 measurements (2048 bytes). 
         If needed in the future we can trim or pad if we want to process arbitrary amounts of measurements 
         (like a scan stopping without a full buffer)"""
 
-        flags, sample_packet_id, start_time, sample_rate, intensities = struct.unpack("<BIII2048H", output_bytes)
+        # First unpack the flags. Unpucking all at once will be slow, so flags first
+        flags, sample_packet_id, start_time, sample_rate = struct.unpack_from(
+                    "<BIII", output_bytes, 0
+                )
+        #Since unpacking will be slow using default python, numpy is used instead 
+        intensities = np.frombuffer(
+            output_bytes, dtype="<u2", count=1024, offset=13
+        ).copy()
 
         return cls(
             flags = flags,
@@ -53,11 +64,11 @@ class MicroprocessorAckResponse(MicroprocessorResponse):
 
     @classmethod
     def from_bytes(cls, output_bytes):
-        positive_ack, ack_command, seq_id = struct.unpack("?<BB", output_bytes)
+        positive_ack, ack_command, seq_id = struct.unpack("<?BB", output_bytes)
 
         return cls(
             positive_ack = positive_ack,
-            ack_command = ack_command,
+            ack_command = MicroprocessorCommandType(ack_command),
             seq_id=seq_id
         )
 
@@ -68,8 +79,5 @@ class MicroprocessorErrorResponse(MicroprocessorResponse):
 
     @classmethod
     def from_bytes(cls, output_bytes):
-        error_code = struct.unpack("<B", output_bytes)
-
-        return cls(
-            error_code = error_code
-        )
+        (error_code,) = struct.unpack("<B", output_bytes)
+        return cls(error_code=error_code)

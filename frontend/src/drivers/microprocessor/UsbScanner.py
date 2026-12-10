@@ -3,14 +3,14 @@ import time
 from serial import Serial
 import struct
 from concurrent.futures import Future
-from drivers.microprocessor.MicroprocessorOutput import MicroprocessorResponseType
+from drivers.microprocessor.MicroprocessorOutput import MicroprocessorDataResponse, MicroprocessorResponseType
 import threading
 import queue
 from drivers.microprocessor.MicroprocessorCommand import KeepaliveCommand, AbortCommand, MicroprocessorCommand, LaserCommand, SensorCommand, ScanCommand
 import serial
 import drivers.microprocessor.serial_config as serial_config
 from drivers.microprocessor.ScannerInterface import ScannerInterface, ScannerError, CommandTimeoutError, CommandNackError
-
+import serial.tools.list_ports
 
 def find_microprocessor(serial_number):
     """Searches for the exact serial number of the microprocessor,
@@ -35,7 +35,7 @@ class UsbScanner(ScannerInterface):
         self._last_transmission: float = 0.0 
 
         self.pending_commands: dict[int, Future[bool]] = {}
-        self.data_queue: queue.Queue[dict] = queue.Queue()
+        self.data_queue: queue.Queue[MicroprocessorDataResponse] = queue.Queue(maxsize=4096)
         self.error_queue: queue.Queue[int] = queue.Queue()
 
     @property
@@ -54,6 +54,7 @@ class UsbScanner(ScannerInterface):
         self._reader_thread = threading.Thread(
             target=self._listen_microproc,
             name="TeensyUsbListener",
+            daemon=True # allow program to exit even if this thread is still running in case of a crash or unexpected exit
         )
         self._reader_thread.start()
         return True
@@ -124,14 +125,22 @@ class UsbScanner(ScannerInterface):
     def abort(self):
         self.send_command(AbortCommand(), timeout=1.0)
 
-    def set_laser(self, bool):
-        self.send_command(LaserCommand(bool))
+    def set_laser(self, enabled: bool) -> None:
+        self.send_command(LaserCommand(enabled))
 
-    def set_sensor(self, bool):
-        self.send_command(SensorCommand(bool))
+    def set_sensor(self, enabled: bool) -> None:
+        self.send_command(SensorCommand(enabled))
 
     def run_scan(self, scan_rate: int, flags: int):
         self.send_command(ScanCommand(scan_rate, flags))
+
+    def clear_queues(self) -> None:
+        for q in (self.data_queue, self.error_queue):
+            while True:
+                try:
+                    q.get_nowait()
+                except queue.Empty:
+                    break
 
 
     def _read_exact(self, num_bytes: int, allow_skip_read: bool = False) -> bytes | None: 
@@ -157,7 +166,9 @@ class UsbScanner(ScannerInterface):
 
     def _maybe_send_keep_alive(self):
         timediff = time.monotonic() - self._last_transmission
-
+        #check before the lock and return to prevent unnecessary locking
+        if(timediff < serial_config.keep_alive_time):
+            return
         with self._io_lock:
             if(not self.pending_commands and timediff >= serial_config.keep_alive_time):
                 self._write_to_microproc(KeepaliveCommand().to_bytes())
@@ -197,20 +208,11 @@ class UsbScanner(ScannerInterface):
                         payload = self._read_exact(2061)
                         if payload is None:
                             break
-                        flags, packet_id, start_time, sample_rate = struct.unpack(
-                            "<BIII", payload[:13]
-                        )
-                        intensities = struct.unpack("<1024H", payload[13:2061])
-                        self.data_queue.put(
-                            {
-                                "flags": flags,
-                                "id": packet_id,
-                                "start_time": start_time,
-                                "sample_rate": sample_rate,
-                                "intensities": intensities,
-                            }
-                        )
-
+                        pkt = MicroprocessorDataResponse.from_bytes(payload)
+                        try:
+                            self.data_queue.put_nowait(pkt)
+                        except queue.Full:
+                            self.dropped_packets += 1
                     case _:
                         # Unknown byte (or unassigned 1-byte placeholder frame)
                         continue
@@ -218,6 +220,9 @@ class UsbScanner(ScannerInterface):
         except serial.SerialException as exc:
             if not self._stop_event.is_set():
                 self._fail_all_pending(ScannerError(f"USB listener error: {exc}"))
+        finally:
+            if not self._stop_event.is_set():
+                self._fail_all_pending(ScannerError("USB listener exited unexpectedly"))
 
     def _fail_all_pending(self, error: Exception) -> None:
         with self._io_lock:

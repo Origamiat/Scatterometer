@@ -6,15 +6,15 @@ import tkinter as tk
 from tkinter import scrolledtext, ttk
 from typing import Callable
 
-from frontend.src.stage.kcd101_stage import KDC101Stage
-from frontend.src.stage.stage_interface import (
+from frontend.src.drivers.stage.kcd101_stage import KDC101Stage
+from frontend.src.drivers.stage.stage_interface import (
     LineScanPlan,
     StageConfig,
     StageError,
     StageInterface,
     StageLimitError,
 )
-from frontend.src.stage.simulated_stage import SimulatedStage
+from frontend.src.drivers.stage.simulated_stage import SimulatedStage
 
 
 def _parse_scale(value: str) -> str | float:
