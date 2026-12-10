@@ -17,6 +17,10 @@ frontend/build/lib/ui/ui_generated/ui_results_page.py
 frontend/build/lib/ui/ui_generated/ui_settings_page.py
 frontend/src/__init__.py
 frontend/src/main.py
+frontend/src/stage/kcd101_stage.py
+frontend/src/stage/stage_interface.py
+frontend/src/stage/stage_simulator.py
+frontend/src/stage/test_stage.py
 frontend/src/ui/main_window.py
 frontend/src/ui/pages/calibration_page.py
 frontend/src/ui/pages/control_page.py
