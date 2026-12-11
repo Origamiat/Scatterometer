@@ -1,16 +1,18 @@
 #include <Arduino.h>
 #include <ADC.h>
 #include <AnalogBufferDMA.h>
-#define SENSOR_OUTPUT 38
-#define SENSOR_INPUT 8
-#define LASER_INPUT 1
+#define SENSOR_OUTPUT 14
+#define SENSOR_INPUT 5
+#define LASER_INPUT 6
 
 // put function declarations here:
-int set_laser(int value);
-int set_sensor(int value);
+int set_laser(uint8_t value);
+int set_sensor(uint8_t value);
 int send_response(uint8_t response);
 int read_command();
-int start_sampling(int sample_rate, uint8_t flags);
+int start_sampling(uint32_t sample_rate, uint8_t flags);
+int stop_sampling();
+int maybe_send_package();
 
 
 // same values as the ones on the frontend
@@ -47,7 +49,7 @@ struct __attribute__((packed)) ScanDataPacket {
 };
 // some global variables
 constexpr uint32_t DEFAULT_SCANNING_RATE = 100000;
-constexpr int SAMPLES_PER_PACKET = 2048;
+constexpr int SAMPLES_PER_PACKET = 1024;
 bool runningScan = false;
 bool sensorOn = false;
 bool laserOn = false;
@@ -71,10 +73,14 @@ void setup() {
     ; // wait for serial port to connect. Needed for native USB
   }
   SerialUSB1.begin(9600);
+
+  delay(100);
   pinMode(LED_BUILTIN, OUTPUT);
   pinMode(LASER_INPUT, OUTPUT);
   pinMode(SENSOR_INPUT, OUTPUT);
+  pinMode(SENSOR_OUTPUT, INPUT_DISABLE);
 
+  delay(100);
   adc->adc0->setAveraging(1);
   adc->adc0->setResolution(12);  // Teensy 4.1 native max is 12-bit (0..4095)
   adc->adc0->setConversionSpeed(ADC_CONVERSION_SPEED::HIGH_SPEED);
@@ -82,15 +88,18 @@ void setup() {
 
   // Links ADC0 DMA requests to the two ping-pong buffers and enables the buffer-full ISR
   abdma.init(adc, ADC_0);
+  delay(100);
+  set_sensor(1);
+  start_sampling(1000, 0);
 }
 
 void loop() {
   // put your main code here, to run repeatedly:
   // maybe_sample_sensor();
   read_command();
-  digitalWrite(LED_BUILTIN, HIGH);
-  delay(10);
-  digitalWrite(LED_BUILTIN, LOW);
+  // SerialUSB1.println("finished reading");
+  maybe_send_package();
+  // SerialUSB1.println("finished possibly writing");
 }
 
 void send_ack(bool ok, uint8_t cmd_type, uint8_t seq_id) {
@@ -103,10 +112,9 @@ void send_error(uint8_t code) {
     Serial.write(frame, sizeof(frame));
 }
 
-void maybe_send_package(){
+int maybe_send_package(){
   if (runningScan && abdma.interrupted()){
     volatile uint16_t* filled_buf = abdma.bufferLastISRFilled();
-
     ScanDataPacket pkt;
     pkt.flags = scan_flags;
     pkt.packet_id = current_packet_id++;
@@ -118,7 +126,27 @@ void maybe_send_package(){
 
     memcpy(pkt.intensities, const_cast<const uint16_t*>(filled_buf), sizeof(pkt.intensities));
     Serial.write(reinterpret_cast<const uint8_t*>(&pkt), sizeof(pkt));
-  } else return;
+    
+    abdma.clearInterrupt();
+  //   uint16_t min_val = 4095;
+  //   uint16_t max_val = 0;
+  //   for (size_t i = 0; i < SAMPLES_PER_PACKET; ++i) {
+  //       uint16_t v = pkt.intensities[i];
+  //       if (v < min_val) min_val = v;
+  //       if (v > max_val) max_val = v;
+  //   }
+  //   SerialUSB1.printf("pkt %lu | first=%u min=%u max=%u\n", pkt.packet_id, pkt.intensities[0], min_val, max_val);
+  // }
+
+  for (size_t i = 0; i < SAMPLES_PER_PACKET; ++i) {
+        SerialUSB1.print(filled_buf[i]);
+        if (i + 1 < SAMPLES_PER_PACKET) {
+            SerialUSB1.print(", ");
+        }
+    }
+    SerialUSB1.println();
+}
+return 0;
 }
 
 int read_command() {
@@ -204,6 +232,7 @@ int read_command() {
       }
   }
   send_ack(true, command_type, seq_id);
+  SerialUSB1.println("ack " + String(command_type) + "command, id " + String(seq_id));
   return 0;
 }
 
@@ -217,39 +246,45 @@ int start_sampling(uint32_t sample_rate, uint8_t flags){
   runningScan = true;
 
   // Starts the hardware PIT -> ADC -> DMA chain at exact rate_hz
+  adc->adc0->startSingleRead(SENSOR_OUTPUT);
   adc->adc0->startTimer(sample_rate);
+
+  SerialUSB1.println("started sampling");
   return 0;
 }
 
-void stop_sampling() {
+int stop_sampling() {
     adc->adc0->stopTimer();
     runningScan = false;
+    return 0;
 }
 
 int set_laser(uint8_t value) {
   if (value == 1) {
-    digitalWrite(SENSOR_OUTPUT, HIGH); 
+    digitalWrite(LASER_INPUT, HIGH); 
     laserOn = true;
   } else if (value == 0) {
-    digitalWrite(SENSOR_OUTPUT, LOW); 
+    digitalWrite(LASER_INPUT, LOW); 
     laserOn = false;
   } else {
     SerialUSB1.printf("invalid laser param %u", value);
     send_error(ERROR_INVALID_PARAM_LASER);
   }
+  SerialUSB1.println("laser set to" + String(value));
   return 0;
 }
 
 int set_sensor(uint8_t value) {
   if (value == 1) {
-    digitalWrite(SENSOR_OUTPUT, HIGH); 
+    digitalWrite(SENSOR_INPUT, HIGH); 
     sensorOn = true;
   } else if (value == 0) {
-    digitalWrite(SENSOR_OUTPUT, LOW);
+    digitalWrite(SENSOR_INPUT, LOW);
     sensorOn = false; 
   } else {
     SerialUSB1.printf("invalid sensor param %u", value);
     send_error(ERROR_INVALID_PARAM_SENSOR);
   }
+  SerialUSB1.println("sensor set to" + String(value));
   return 0;
 }
