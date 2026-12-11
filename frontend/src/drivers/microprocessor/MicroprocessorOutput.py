@@ -1,11 +1,10 @@
-
+from __future__ import annotations
 from typing import ClassVar
 from drivers.microprocessor.MicroprocessorCommand import MicroprocessorCommandType
 from dataclasses import dataclass
 import struct
 from enum import IntEnum
 from abc import ABC
-# from __future__ import annotations
 from abc import ABC, abstractmethod
 import numpy as np
 

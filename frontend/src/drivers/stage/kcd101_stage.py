@@ -185,7 +185,6 @@ class KDC101Stage(StageInterface):
                     dev.stop(immediate=immediate, sync=False)
                 except Exception:
                     pass
-    # --- Internal Helpers ---
 
     def _require_connected(self) -> None:
         if not self.is_connected:

@@ -31,6 +31,7 @@ class UsbScanner(ScannerInterface):
         self._io_lock = threading.Lock()  # used whenever doing IO with microproc
         self._stop_event = threading.Event()    # used to know when to stop listening, abandon pending commands
         self._reader_thread: threading.Thread | None = None # self explanatory
+        self.dropped_packets = 0
 
         self._last_transmission: float = 0.0 
 
@@ -50,6 +51,7 @@ class UsbScanner(ScannerInterface):
         if self.microproc is None:
             return False
 
+        self.microproc.reset_input_buffer()
         self._stop_event.clear()
         self._reader_thread = threading.Thread(
             target=self._listen_microproc,
@@ -165,12 +167,11 @@ class UsbScanner(ScannerInterface):
         return bytes(buf) if len(buf) == num_bytes else None
 
     def _maybe_send_keep_alive(self):
-        timediff = time.monotonic() - self._last_transmission
         #check before the lock and return to prevent unnecessary locking
-        if(timediff < serial_config.keep_alive_time):
+        if(time.monotonic() - self._last_transmission < serial_config.keep_alive_time):
             return
         with self._io_lock:
-            if(not self.pending_commands and timediff >= serial_config.keep_alive_time):
+            if(not self.pending_commands and time.monotonic() - self._last_transmission >= serial_config.keep_alive_time):
                 self._write_to_microproc(KeepaliveCommand().to_bytes())
 
     def _listen_microproc(self) -> None:

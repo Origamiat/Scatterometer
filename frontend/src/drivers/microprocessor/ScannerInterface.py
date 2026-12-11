@@ -5,10 +5,10 @@ from drivers.microprocessor.MicroprocessorOutput import MicroprocessorDataRespon
 class ScannerError(Exception):
     """Default scanner exception"""
 
-class CommandNackError(Exception):
+class CommandNackError(ScannerError):
     """Microprocessor NACK'd given command"""
 
-class CommandTimeoutError(Exception):
+class CommandTimeoutError(ScannerError):
     """Microprocessor command timed out"""
 
 class ScannerInterface(ABC):

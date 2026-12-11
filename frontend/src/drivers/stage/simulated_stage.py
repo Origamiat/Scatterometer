@@ -47,7 +47,7 @@ class SimulatedStage(StageInterface):
         self.stop(immediate=True)
         self._connected = False
 
-    def home(self, wait: bool = True) -> None:
+    def home(self, wait: bool = True, force: bool = False) -> None:
         self._require_connected()
         self.disable_x_trigger()
         self.move_to(0.0, 0.0, wait=wait)
