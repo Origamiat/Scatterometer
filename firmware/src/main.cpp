@@ -68,11 +68,11 @@ AnalogBufferDMA abdma(dma_buffer_1, SAMPLES_PER_PACKET, dma_buffer_2, SAMPLES_PE
 void setup() {
   // put your setup code here, to run once:
   Serial.begin(9600); // baud rate shouldn't matter, but still need to pass something
-  Serial.setTimeout(10);  
-  while (!Serial) {
-    ; // wait for serial port to connect. Needed for native USB
-  }
+  Serial.setTimeout(10);
   SerialUSB1.begin(9600);
+  while (!SerialUSB1 && millis() < 3000) {
+    ; // wait up to 3s for the debug terminal to reconnect after flashing
+  }
 
   delay(100);
   pinMode(LED_BUILTIN, OUTPUT);
@@ -89,7 +89,7 @@ void setup() {
   // Links ADC0 DMA requests to the two ping-pong buffers and enables the buffer-full ISR
   abdma.init(adc, ADC_0);
   delay(100);
-  set_sensor(1);
+  set_sensor(1  );
   start_sampling(1000, 0);
 }
 
@@ -124,10 +124,11 @@ int maybe_send_package(){
     // Next buffer started filling on the very next timer tick
     packet_start_us = micros() - scan_start_us;
 
+    arm_dcache_delete(const_cast<uint16_t*>(filled_buf), sizeof(pkt.intensities));
     memcpy(pkt.intensities, const_cast<const uint16_t*>(filled_buf), sizeof(pkt.intensities));
-    Serial.write(reinterpret_cast<const uint8_t*>(&pkt), sizeof(pkt));
-    
     abdma.clearInterrupt();
+
+    Serial.write(reinterpret_cast<const uint8_t*>(&pkt), sizeof(pkt));
   //   uint16_t min_val = 4095;
   //   uint16_t max_val = 0;
   //   for (size_t i = 0; i < SAMPLES_PER_PACKET; ++i) {
@@ -139,7 +140,7 @@ int maybe_send_package(){
   // }
 
   for (size_t i = 0; i < SAMPLES_PER_PACKET; ++i) {
-        SerialUSB1.print(filled_buf[i]);
+        SerialUSB1.print(pkt.intensities[i]);
         if (i + 1 < SAMPLES_PER_PACKET) {
             SerialUSB1.print(", ");
         }
@@ -201,7 +202,7 @@ int read_command() {
         uint32_t sample_rate;
         int read_var = Serial.readBytes((char *)&sample_rate, 4);
         int read_flags = Serial.readBytes((char *)&flags, 1);
-        if(read_var == 0 || read_flags == 0){
+        if(read_var != 4 || read_flags != 1){
           send_error(ERROR_INCOMPLETE_READ);
           return -1;
         }
@@ -228,7 +229,7 @@ int read_command() {
       {
         send_error(ERROR_UNKNOWN_COMMAND);
         send_ack(false, command_type, seq_id);
-        break;
+        return -1;
       }
   }
   send_ack(true, command_type, seq_id);
@@ -238,6 +239,7 @@ int read_command() {
 
 int start_sampling(uint32_t sample_rate, uint8_t flags){
   adc->adc0->stopTimer();
+  abdma.clearInterrupt();
   scan_flags = flags;
   scan_rate = sample_rate;
   current_packet_id = 0;
