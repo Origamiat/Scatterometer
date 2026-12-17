@@ -4,8 +4,8 @@ from PySide6.QtCore import QObject, QTimer, Signal
 import numpy as np
 
 from .stores.scan_store import ScanRecord
+from drivers.combine.line_processor import ProcessedLine
 from drivers.combine.scatterometer_controller import (
-    ControllerState,
     LineScanConfig,
     ScatterometerController,
     SystemStatus,
@@ -14,9 +14,7 @@ from drivers.combine.scatterometer_controller import (
 
 
 class ControllerService(QObject):
-    """Adapter between the UI and the controller. Wraps ScatterometerController methods
-    to run in a worker thread and emit signals for the GUI thread.
-    """
+    """Adapter between the UI and the controller. Wrapping scatterometer controller methods to run in a worker thread and emit signals for the GUI thread."""
 
     status_changed = Signal(object)                        # SystemStatus
     live_waveform_updated = Signal(object, object, float)  # (x, y, peak)
@@ -24,7 +22,8 @@ class ControllerService(QObject):
     line_completed = Signal(int, int, object)              # (line_idx, total_lines, ProcessedLine)
     scan_finished = Signal(object)                         # ScanRecord
     error_occurred = Signal(str)                           # error message for toast / log
-    _raw_scan_done = Signal(object, object)                # (config, list[ProcessedLine])
+    _raw_scan_done = Signal(object, object)                # (ScanConfig, list[ProcessedLine])
+    _raw_scan_error = Signal(str)
 
     def __init__(
         self,
@@ -37,6 +36,7 @@ class ControllerService(QObject):
         self._last_status: SystemStatus | None = None
 
         self._raw_scan_done.connect(self._on_scan_done_gui_thread)
+        self._raw_scan_error.connect(self._on_scan_error_gui_thread)
 
         self._status_timer = QTimer(self)
         self._status_timer.setInterval(poll_interval_ms)
@@ -44,7 +44,7 @@ class ControllerService(QObject):
         self._status_timer.start()
 
         self._live_timer = QTimer(self)
-        self._live_timer.setInterval(33)  # ~30 FPS, only active while SCANNING
+        self._live_timer.setInterval(33)
         self._live_timer.timeout.connect(self._poll_live_waveform)
 
     @property
@@ -82,38 +82,32 @@ class ControllerService(QObject):
 
     def start_scan(self, cfg: WaferScanConfig) -> None:
         self.scan_started.emit(cfg)
+        self._live_timer.start()
         self._controller.run_async(
             lambda: self._controller.scan_wafer(
                 cfg,
                 on_line_complete=lambda idx, total, line: self.line_completed.emit(idx, total, line),
             ),
             on_done=lambda lines: self._raw_scan_done.emit(cfg, lines),
-            on_error=lambda exc: self.error_occurred.emit(str(exc)),
+            on_error=lambda exc: self._raw_scan_error.emit(str(exc)),
         )
 
     def start_line_scan(self, cfg: LineScanConfig) -> None:
         self.scan_started.emit(cfg)
+        self._live_timer.start()
 
-        def on_line_done(line) -> None:
+        def on_line_done(line: ProcessedLine) -> None:
             self.line_completed.emit(0, 1, line)
             self._raw_scan_done.emit(cfg, [line])
 
         self._controller.run_async(
-            lambda: self._controller.scan_line(
-                y_mm=cfg.y_mm,
-                x_start_mm=cfg.x_start_mm,
-                x_end_mm=cfg.x_end_mm,
-                speed_mm_s=cfg.scan_speed_mm_s,
-                sample_rate_hz=cfg.sample_rate_hz,
-                scan_flags=cfg.scan_flags,
-                accel_mm_s2=cfg.accel_mm_s2,
-                trigger_step_mm=cfg.trigger_step_mm,
-            ),
+            lambda: self._controller.scan_line(cfg),
             on_done=on_line_done,
-            on_error=lambda exc: self.error_occurred.emit(str(exc)),
+            on_error=lambda exc: self._raw_scan_error.emit(str(exc)),
         )
 
     def emergency_stop(self) -> None:
+        self._live_timer.stop()
         self._controller.emergency_stop()
         self._poll_status()
 
@@ -138,13 +132,6 @@ class ControllerService(QObject):
             self._last_status = current
             self.status_changed.emit(current)
 
-            if current.state is ControllerState.SCANNING:
-                if not self._live_timer.isActive():
-                    self._live_timer.start()
-            elif self._live_timer.isActive():
-                self._live_timer.stop()
-                self._poll_live_waveform()
-
     def _poll_live_waveform(self) -> None:
         x, y, peak = self._controller.get_live_waveform(max_samples=10_240)
         if len(y) > 0:
@@ -155,6 +142,8 @@ class ControllerService(QObject):
         cfg: WaferScanConfig | LineScanConfig,
         lines: list,
     ) -> None:
+        self._live_timer.stop()
+        self._poll_live_waveform()
         record = ScanRecord(
             scan_id=datetime.now().strftime("scan_%Y%m%d_%H%M%S"),
             created_at=datetime.now(),
@@ -162,3 +151,7 @@ class ControllerService(QObject):
             lines=lines,
         )
         self.scan_finished.emit(record)
+
+    def _on_scan_error_gui_thread(self, message: str) -> None:
+        self._live_timer.stop()
+        self.error_occurred.emit(message)
