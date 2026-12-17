@@ -22,6 +22,7 @@ class MainWindow(QMainWindow):
             lambda _idx, _total, line: self.scan_store.append_line(line)
         )
         self.controller.scan_finished.connect(self.scan_store.finish_active_scan)
+        self.controller.error_occurred.connect(lambda msg: print(f"[CONTROLLER ERROR] {msg}"))
 
         self._setup_pages()
         self._setup_navigation()
