@@ -83,3 +83,4 @@ frontend/.venv/
 frontend/build/
 frontend/src/scatterometer_frontend.egg-info
 __pycache__/
+*.egg-info
