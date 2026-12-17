@@ -50,11 +50,11 @@ class Ui_ControlPage(object):
 
         self.horizontalLayout_ribbon.addWidget(self.btn_abort_scan)
 
-        self.btn_return_home = QPushButton(self.group_control_ribbon)
-        self.btn_return_home.setObjectName(u"btn_return_home")
-        self.btn_return_home.setMinimumSize(QSize(120, 38))
+        self.btn_home = QPushButton(self.group_control_ribbon)
+        self.btn_home.setObjectName(u"btn_home")
+        self.btn_home.setMinimumSize(QSize(120, 38))
 
-        self.horizontalLayout_ribbon.addWidget(self.btn_return_home)
+        self.horizontalLayout_ribbon.addWidget(self.btn_home)
 
         self.progress_scan = QProgressBar(self.group_control_ribbon)
         self.progress_scan.setObjectName(u"progress_scan")
@@ -125,44 +125,34 @@ class Ui_ControlPage(object):
 
         self.formLayout_telemetry.setWidget(0, QFormLayout.ItemRole.LabelRole, self.label_x)
 
-        self.lbl_live_x = QLabel(self.group_stage_telemetry)
-        self.lbl_live_x.setObjectName(u"lbl_live_x")
+        self.lbl_x_coord = QLabel(self.group_stage_telemetry)
+        self.lbl_x_coord.setObjectName(u"lbl_x_coord")
         font = QFont()
         font.setBold(True)
-        self.lbl_live_x.setFont(font)
+        self.lbl_x_coord.setFont(font)
 
-        self.formLayout_telemetry.setWidget(0, QFormLayout.ItemRole.FieldRole, self.lbl_live_x)
+        self.formLayout_telemetry.setWidget(0, QFormLayout.ItemRole.FieldRole, self.lbl_x_coord)
 
         self.label_y = QLabel(self.group_stage_telemetry)
         self.label_y.setObjectName(u"label_y")
 
         self.formLayout_telemetry.setWidget(1, QFormLayout.ItemRole.LabelRole, self.label_y)
 
-        self.lbl_live_y = QLabel(self.group_stage_telemetry)
-        self.lbl_live_y.setObjectName(u"lbl_live_y")
-        self.lbl_live_y.setFont(font)
+        self.lbl_y_coord = QLabel(self.group_stage_telemetry)
+        self.lbl_y_coord.setObjectName(u"lbl_y_coord")
+        self.lbl_y_coord.setFont(font)
 
-        self.formLayout_telemetry.setWidget(1, QFormLayout.ItemRole.FieldRole, self.lbl_live_y)
-
-        self.label_v = QLabel(self.group_stage_telemetry)
-        self.label_v.setObjectName(u"label_v")
-
-        self.formLayout_telemetry.setWidget(2, QFormLayout.ItemRole.LabelRole, self.label_v)
-
-        self.lbl_live_speed = QLabel(self.group_stage_telemetry)
-        self.lbl_live_speed.setObjectName(u"lbl_live_speed")
-
-        self.formLayout_telemetry.setWidget(2, QFormLayout.ItemRole.FieldRole, self.lbl_live_speed)
+        self.formLayout_telemetry.setWidget(1, QFormLayout.ItemRole.FieldRole, self.lbl_y_coord)
 
         self.label_p = QLabel(self.group_stage_telemetry)
         self.label_p.setObjectName(u"label_p")
 
-        self.formLayout_telemetry.setWidget(3, QFormLayout.ItemRole.LabelRole, self.label_p)
+        self.formLayout_telemetry.setWidget(2, QFormLayout.ItemRole.LabelRole, self.label_p)
 
         self.lbl_peak_intensity = QLabel(self.group_stage_telemetry)
         self.lbl_peak_intensity.setObjectName(u"lbl_peak_intensity")
 
-        self.formLayout_telemetry.setWidget(3, QFormLayout.ItemRole.FieldRole, self.lbl_peak_intensity)
+        self.formLayout_telemetry.setWidget(2, QFormLayout.ItemRole.FieldRole, self.lbl_peak_intensity)
 
 
         self.layout_telemetry.addWidget(self.group_stage_telemetry)
@@ -235,17 +225,15 @@ class Ui_ControlPage(object):
         self.btn_start_scan.setText(QCoreApplication.translate("ControlPage", u"Start Scan", None))
         self.btn_pause_scan.setText(QCoreApplication.translate("ControlPage", u"Pause", None))
         self.btn_abort_scan.setText(QCoreApplication.translate("ControlPage", u"Abort", None))
-        self.btn_return_home.setText(QCoreApplication.translate("ControlPage", u"Home Stage", None))
+        self.btn_home.setText(QCoreApplication.translate("ControlPage", u"Home Stage", None))
         self.lbl_scan_eta.setText(QCoreApplication.translate("ControlPage", u"ETA: --:--:--", None))
         self.group_oscilloscope.setTitle(QCoreApplication.translate("ControlPage", u"Live Sensor Graph", None))
         self.group_wafer_map.setTitle(QCoreApplication.translate("ControlPage", u"Real-Time 2D Wafer Particle Map", None))
         self.group_stage_telemetry.setTitle(QCoreApplication.translate("ControlPage", u"Live Stage Position", None))
         self.label_x.setText(QCoreApplication.translate("ControlPage", u"X Position:", None))
-        self.lbl_live_x.setText(QCoreApplication.translate("ControlPage", u"0.000 mm", None))
+        self.lbl_x_coord.setText(QCoreApplication.translate("ControlPage", u"0.000 mm", None))
         self.label_y.setText(QCoreApplication.translate("ControlPage", u"Y Position", None))
-        self.lbl_live_y.setText(QCoreApplication.translate("ControlPage", u"0.000 mm", None))
-        self.label_v.setText(QCoreApplication.translate("ControlPage", u"Scan Speed:", None))
-        self.lbl_live_speed.setText(QCoreApplication.translate("ControlPage", u"0.0 mm/s", None))
+        self.lbl_y_coord.setText(QCoreApplication.translate("ControlPage", u"0.000 mm", None))
         self.label_p.setText(QCoreApplication.translate("ControlPage", u"Peak Intensity", None))
         self.lbl_peak_intensity.setText(QCoreApplication.translate("ControlPage", u"0.0 mV", None))
         self.group_defect_counters.setTitle(QCoreApplication.translate("ControlPage", u"Live Particle Tally", None))

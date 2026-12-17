@@ -1,4 +1,6 @@
 from PySide6.QtWidgets import QMainWindow
+from ui.controller_service import ControllerService
+from ui.stores.scan_store import ScanStore
 from .ui_generated.ui_dashboard import Ui_MainWindow  
 from .pages.home_page import HomePage
 from .pages.control_page import ControlPage
@@ -8,20 +10,27 @@ from .pages.settings_page import SettingsPage
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, controller=None):
+    def __init__(self, controller: ControllerService, scan_store: ScanStore):
         super().__init__()
         self.controller = controller
+        self.scan_store = scan_store
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
+
+        self.controller.scan_started.connect(self.scan_store.start_active_scan)
+        self.controller.line_completed.connect(
+            lambda _idx, _total, line: self.scan_store.append_line(line)
+        )
+        self.controller.scan_finished.connect(self.scan_store.finish_active_scan)
 
         self._setup_pages()
         self._setup_navigation()
 
     def _setup_pages(self) -> None:
-        self.home_page = HomePage()
-        self.control_page = ControlPage()
+        self.home_page = HomePage(self.controller, self.scan_store)
+        self.control_page = ControlPage(self.controller, self.scan_store)
         self.results_page = ResultsPage()
-        self.calibration_page = CalibrationPage()
+        self.calibration_page = CalibrationPage(self.controller)
         self.settings_page = SettingsPage()
 
         for page in (
@@ -53,7 +62,5 @@ class MainWindow(QMainWindow):
             )
 
     def closeEvent(self, event) -> None:
-        if self.controller is not None:
-            self.controller.emergency_stop()
-            self.controller.disconnect()
+        self.controller.shutdown()
         super().closeEvent(event)

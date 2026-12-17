@@ -6,6 +6,8 @@ import queue
 import threading
 import time
 from typing import Callable, Iterator, Literal, TypeVar
+from collections import deque
+import numpy as np
 
 from drivers.microprocessor.MicroprocessorOutput import MicroprocessorDataResponse
 from drivers.microprocessor.ScannerInterface import ScannerError, ScannerInterface
@@ -34,6 +36,7 @@ class SystemStatus:
     y_mm: float | None
     laser_on: bool
     sensor_on: bool
+    speed_mm_s: float | None = None
 
     @property
     def is_connected(self) -> bool:
@@ -49,7 +52,7 @@ class SystemStatus:
 
 
 @dataclass(frozen=True)
-class ScanConfig:
+class WaferScanConfig:
     x_start_mm: float
     x_end_mm: float
     y_start_mm: float
@@ -62,9 +65,20 @@ class ScanConfig:
     trigger_step_mm: float | None = None
     serpentine: bool = True
 
+@dataclass(frozen=True)
+class LineScanConfig:
+    """Parameters for a single-line scan (mirrors ScatterometerController.scan_line)."""
+    y_mm: float
+    x_start_mm: float
+    x_end_mm: float
+    scan_speed_mm_s: float
+    sample_rate_hz: int = 100_000
+    scan_flags: int = 0
+    accel_mm_s2: float | None = None
+    trigger_step_mm: float | None = None
+
 
 class ScatterometerController:
-    """Top-level facade coordinating Stage, Teensy Scanner, and LineProcessor."""
 
     _POST_SWEEP_DRAIN_S = 0.15
     _POLL_INTERVAL_S = 0.15
@@ -79,8 +93,8 @@ class ScatterometerController:
         self._scanner = scanner
         self._processor = processor or LineProcessor()
 
-        self._op_lock = threading.Lock()       # Prevents overlapping moves/scans
-        self._status_lock = threading.Lock()   # Guards status snapshot fields
+        self._op_lock = threading.Lock()       
+        self._status_lock = threading.Lock()   
         self._abort_event = threading.Event()
         self._stop_poller = threading.Event()
         self._poller_thread: threading.Thread | None = None
@@ -91,7 +105,11 @@ class ScatterometerController:
         self._laser_on = False
         self._sensor_on = False
 
-    # --- Non-Blocking Status & Async Helper (for UI) ---
+        self._live_lock = threading.Lock()
+        self._live_chunks: deque[np.ndarray] = deque(maxlen=20)  # 20 * 1024 = 20,480 recent samples
+        self._live_sample_cursor: int = 0
+        self._live_peak: float = 0.0
+
 
     @property
     def is_connected(self) -> bool:
@@ -102,6 +120,7 @@ class ScatterometerController:
         """Instant, thread-safe snapshot (safe to call from UI timer every 50-100 ms)."""
         with self._status_lock:
             x, y = self._position if self._position is not None else (None, None)
+            speed = self._stage.get_speed() if self._stage.is_connected else None
             return SystemStatus(
                 state=self._state,
                 x_mm=x,
@@ -218,36 +237,27 @@ class ScatterometerController:
         self._require_connected()
         self._scanner.abort()
 
-    # --- Coordinated Scanning ---
-
     def scan_line(
         self,
-        y_mm: float,
-        x_start_mm: float,
-        x_end_mm: float,
-        speed_mm_s: float,
-        sample_rate_hz: int = 100_000,
-        scan_flags: int = 0,
-        accel_mm_s2: float | None = None,
-        trigger_step_mm: float | None = None,
+        cfg: LineScanConfig
     ) -> ProcessedLine:
         """Execute one hardware-triggered scan line and return aligned intensity data."""
         with self._operation(ControllerState.SCANNING):
             self._abort_event.clear()
             return self._scan_line_unlocked(
-                y_mm=y_mm,
-                x_start_mm=x_start_mm,
-                x_end_mm=x_end_mm,
-                speed_mm_s=speed_mm_s,
-                sample_rate_hz=sample_rate_hz,
-                scan_flags=scan_flags,
-                accel_mm_s2=accel_mm_s2,
-                trigger_step_mm=trigger_step_mm,
+                y_mm=cfg.y_mm,
+                x_start_mm= cfg.x_start_mm,
+                x_end_mm=cfg.x_end_mm,
+                speed_mm_s=cfg.scan_speed_mm_s,
+                sample_rate_hz=cfg.sample_rate_hz,
+                scan_flags=cfg.scan_flags,
+                accel_mm_s2=cfg.accel_mm_s2,
+                trigger_step_mm=cfg.trigger_step_mm,
             )
 
     def scan_wafer(
         self,
-        cfg: ScanConfig,
+        cfg: WaferScanConfig,
         on_line_complete: Callable[[int, int, ProcessedLine], None] | None = None,
     ) -> list[ProcessedLine]:
         """Run a full 2D raster scan across Y."""
@@ -288,6 +298,21 @@ class ScatterometerController:
                 self._safe_call(lambda: self.set_sensor(False))
 
         return results
+
+    def get_live_waveform(self, max_samples: int = 10_240) -> tuple[np.ndarray, np.ndarray, float]:
+        """Return (sample_indices, intensities, peak_value) for the 30 FPS live graph."""
+        with self._live_lock:
+            if not self._live_chunks:
+                return np.empty(0, dtype=np.float32), np.empty(0, dtype=np.float32), self._live_peak
+            chunks = list(self._live_chunks)
+            cursor = self._live_sample_cursor
+            peak = self._live_peak
+
+        y = np.concatenate(chunks)
+        if len(y) > max_samples:
+            y = y[-max_samples:]
+        x = np.arange(cursor - len(y), cursor, dtype=np.float32)
+        return x, y.astype(np.float32, copy=False), peak
 
     # --- Internal Implementation ---
 
@@ -368,6 +393,12 @@ class ScatterometerController:
                 try:
                     pkt = self._scanner.data_queue.get(timeout=0.05)
                     packets.append(pkt)
+                    with self._live_lock:
+                        self._live_chunks.append(pkt.intensities)
+                        self._live_sample_cursor += len(pkt.intensities)
+                        pkt_max = float(pkt.intensities.max())
+                        if pkt_max > self._live_peak:
+                            self._live_peak = pkt_max
                     quiet_since = None
                     if PacketFlags(pkt.flags) & PacketFlags.LINE_END:
                         break

@@ -142,9 +142,9 @@
          </layout>
         </item>
         <item>
-         <widget class="QPushButton" name="btn_set_origin">
+         <widget class="QPushButton" name="btn_example_line_scan">
           <property name="text">
-           <string>Set Current Position as Origin (0, 0)</string>
+           <string>Example Scan</string>
           </property>
          </widget>
         </item>

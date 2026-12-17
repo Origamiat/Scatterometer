@@ -89,10 +89,10 @@ class Ui_CalibrationPage(object):
 
         self.verticalLayout_jog.addLayout(self.gridLayout_jog)
 
-        self.btn_set_origin = QPushButton(self.group_stage_jog)
-        self.btn_set_origin.setObjectName(u"btn_set_origin")
+        self.btn_example_line_scan = QPushButton(self.group_stage_jog)
+        self.btn_example_line_scan.setObjectName(u"btn_example_line_scan")
 
-        self.verticalLayout_jog.addWidget(self.btn_set_origin)
+        self.verticalLayout_jog.addWidget(self.btn_example_line_scan)
 
 
         self.layout_left_controls.addWidget(self.group_stage_jog)
@@ -175,7 +175,7 @@ class Ui_CalibrationPage(object):
         self.btn_jog_home.setText(QCoreApplication.translate("CalibrationPage", u"Home", None))
         self.btn_jog_x_pos.setText(QCoreApplication.translate("CalibrationPage", u"+X (Right)", None))
         self.btn_jog_y_neg.setText(QCoreApplication.translate("CalibrationPage", u"-Y (Down)", None))
-        self.btn_set_origin.setText(QCoreApplication.translate("CalibrationPage", u"Set Current Position as Origin (0, 0)", None))
+        self.btn_example_line_scan.setText(QCoreApplication.translate("CalibrationPage", u"Example Scan", None))
         self.group_laser_override.setTitle(QCoreApplication.translate("CalibrationPage", u"Diagnostics", None))
         self.btn_measure_noise_floor.setText(QCoreApplication.translate("CalibrationPage", u"Sample Dark Noise Floor", None))
         self.group_cal_scope.setTitle(QCoreApplication.translate("CalibrationPage", u"Graph", None))

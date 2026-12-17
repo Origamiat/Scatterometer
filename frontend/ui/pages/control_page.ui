@@ -72,7 +72,7 @@
        </widget>
       </item>
       <item>
-       <widget class="QPushButton" name="btn_return_home">
+       <widget class="QPushButton" name="btn_home">
         <property name="minimumSize">
          <size>
           <width>120</width>
@@ -175,7 +175,7 @@
            </widget>
           </item>
           <item row="0" column="1">
-           <widget class="QLabel" name="lbl_live_x">
+           <widget class="QLabel" name="lbl_x_coord">
             <property name="font">
              <font>
               <bold>true</bold>
@@ -194,7 +194,7 @@
            </widget>
           </item>
           <item row="1" column="1">
-           <widget class="QLabel" name="lbl_live_y">
+           <widget class="QLabel" name="lbl_y_coord">
             <property name="font">
              <font>
               <bold>true</bold>
@@ -206,27 +206,13 @@
            </widget>
           </item>
           <item row="2" column="0">
-           <widget class="QLabel" name="label_v">
-            <property name="text">
-             <string>Scan Speed:</string>
-            </property>
-           </widget>
-          </item>
-          <item row="2" column="1">
-           <widget class="QLabel" name="lbl_live_speed">
-            <property name="text">
-             <string>0.0 mm/s</string>
-            </property>
-           </widget>
-          </item>
-          <item row="3" column="0">
            <widget class="QLabel" name="label_p">
             <property name="text">
              <string>Peak Intensity</string>
             </property>
            </widget>
           </item>
-          <item row="3" column="1">
+          <item row="2" column="1">
            <widget class="QLabel" name="lbl_peak_intensity">
             <property name="text">
              <string>0.0 mV</string>

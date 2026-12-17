@@ -173,7 +173,14 @@ class KDC101Stage(StageInterface):
     def disable_x_trigger(self) -> None:
         self._require_connected()
         with self._lock:
-            self._x.setup_kcube_trigio(trig1_mode="off", trig1_pol=True)
+            for name, dev in (("X", self._x), ("Y", self._y)):
+                res = dev.setup_kcube_trigio(
+                    trig1_mode="off",
+                    trig1_pol=True,
+                    trig2_mode="off",
+                    trig2_pol=True,
+                )
+                print(f"[DEBUG] {name} trigio after disable:", res) #TODO: remove debug print
 
     def stop(self, immediate: bool = False) -> None:
         """Stop both axes safely without colliding with an in-flight serial read."""

@@ -116,18 +116,51 @@ class Ui_HomePage(object):
 
         self.group_stage_status = QGroupBox(HomePage)
         self.group_stage_status.setObjectName(u"group_stage_status")
-        self.verticalLayout_4 = QVBoxLayout(self.group_stage_status)
-        self.verticalLayout_4.setObjectName(u"verticalLayout_4")
+        self.verticalLayout = QVBoxLayout(self.group_stage_status)
+        self.verticalLayout.setObjectName(u"verticalLayout")
         self.lbl_stage_status = QLabel(self.group_stage_status)
         self.lbl_stage_status.setObjectName(u"lbl_stage_status")
         self.lbl_stage_status.setFont(font1)
 
-        self.verticalLayout_4.addWidget(self.lbl_stage_status)
+        self.verticalLayout.addWidget(self.lbl_stage_status)
 
-        self.lbl_stage_coords = QLabel(self.group_stage_status)
-        self.lbl_stage_coords.setObjectName(u"lbl_stage_coords")
+        self.widget_3 = QWidget(self.group_stage_status)
+        self.widget_3.setObjectName(u"widget_3")
+        self.horizontalLayout_3 = QHBoxLayout(self.widget_3)
+        self.horizontalLayout_3.setSpacing(0)
+        self.horizontalLayout_3.setObjectName(u"horizontalLayout_3")
+        self.horizontalLayout_3.setContentsMargins(0, 0, 0, 0)
+        self.lbl_x = QLabel(self.widget_3)
+        self.lbl_x.setObjectName(u"lbl_x")
 
-        self.verticalLayout_4.addWidget(self.lbl_stage_coords)
+        self.horizontalLayout_3.addWidget(self.lbl_x)
+
+        self.lbl_x_coord = QLabel(self.widget_3)
+        self.lbl_x_coord.setObjectName(u"lbl_x_coord")
+
+        self.horizontalLayout_3.addWidget(self.lbl_x_coord)
+
+
+        self.verticalLayout.addWidget(self.widget_3)
+
+        self.widget_4 = QWidget(self.group_stage_status)
+        self.widget_4.setObjectName(u"widget_4")
+        self.horizontalLayout_4 = QHBoxLayout(self.widget_4)
+        self.horizontalLayout_4.setSpacing(0)
+        self.horizontalLayout_4.setObjectName(u"horizontalLayout_4")
+        self.horizontalLayout_4.setContentsMargins(0, 0, 0, 0)
+        self.lbl_y = QLabel(self.widget_4)
+        self.lbl_y.setObjectName(u"lbl_y")
+
+        self.horizontalLayout_4.addWidget(self.lbl_y)
+
+        self.lbl_y_coord = QLabel(self.widget_4)
+        self.lbl_y_coord.setObjectName(u"lbl_y_coord")
+
+        self.horizontalLayout_4.addWidget(self.lbl_y_coord)
+
+
+        self.verticalLayout.addWidget(self.widget_4)
 
 
         self.layout_status_cards.addWidget(self.group_stage_status)
@@ -219,7 +252,10 @@ class Ui_HomePage(object):
         self.bar_ambient_leakage.setFormat(QCoreApplication.translate("HomePage", u"%v mV", None))
         self.group_stage_status.setTitle(QCoreApplication.translate("HomePage", u"Motion Stage", None))
         self.lbl_stage_status.setText(QCoreApplication.translate("HomePage", u" READY", None))
-        self.lbl_stage_coords.setText(QCoreApplication.translate("HomePage", u"X: 0.00 mm | Y: 0.00 mm", None))
+        self.lbl_x.setText(QCoreApplication.translate("HomePage", u"X:", None))
+        self.lbl_x_coord.setText(QCoreApplication.translate("HomePage", u"0.00", None))
+        self.lbl_y.setText(QCoreApplication.translate("HomePage", u"Y:", None))
+        self.lbl_y_coord.setText(QCoreApplication.translate("HomePage", u"0.00", None))
         self.group_recent_scans.setTitle(QCoreApplication.translate("HomePage", u"Recent Inspection Results", None))
         ___qtablewidgetitem = self.table_recent_scans.horizontalHeaderItem(0)
         ___qtablewidgetitem.setText(QCoreApplication.translate("HomePage", u"Wafer ID", None))
