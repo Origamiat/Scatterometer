@@ -137,7 +137,7 @@ class KDC101Stage(StageInterface):
             num_pulses = 2  # Pulse 1 at x_start_mm, Pulse 2 at x_end_mm
         else:
             actual_step_mm = step_mm
-            num_pulses = int(math.floor(span_mm / step_mm)) + 1
+            num_pulses = int(math.floor(span_mm / step_mm + 1e-9)) + 1
 
         is_forward = x_end_mm > x_start_mm
         start_u = x_start_mm / self._x_mm_per_unit
@@ -155,7 +155,7 @@ class KDC101Stage(StageInterface):
                 )
                 trig_mode = "out_pulse_fw"
             else:
-                y.setup_kcube_trigpos(
+                x.setup_kcube_trigpos(
                     start_bk=start_u,
                     step_bk=step_u,
                     num_bk=num_pulses,
@@ -165,7 +165,7 @@ class KDC101Stage(StageInterface):
                 )
                 trig_mode = "out_pulse_bk"
 
-            y.setup_kcube_trigio(trig1_mode=trig_mode, trig1_pol=True)
+            x.setup_kcube_trigio(trig1_mode=trig_mode, trig1_pol=True)
 
         return (actual_step_mm, num_pulses)
 
