@@ -22,7 +22,8 @@ class HomePage(QWidget):
         self.ui = Ui_HomePage()
         self.ui.setupUi(self)
 
-        self.wafer = WaferVisualizer(wafer_radius_mm=300.0, show_export_button=False)
+
+        self.wafer = WaferVisualizer(wafer_radius_mm=12.5, show_export_button=False)
         embed_widget(self.ui.wafer_placeholder, self.wafer)
 
         self.ui.btn_quick_start_scan.clicked.connect(self.start_scan_requested)

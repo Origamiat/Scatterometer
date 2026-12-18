@@ -10,7 +10,7 @@ class ResultsPage(QWidget):
         self.ui = Ui_ResultsPage()
         self.ui.setupUi(self)
 
-        self.wafer = WaferVisualizer(wafer_radius_mm=300.0, show_export_button=True)
+        self.wafer = WaferVisualizer(wafer_radius_mm=12.5, show_export_button=True)
         self.graph = GraphVisualizer(x_label="Time (s)", y_label="Intensity (mV)")
         embed_widget(self.ui.wafer_placeholder, self.wafer)
         # embed_widget(self.ui.graph_placeholder, self.graph)

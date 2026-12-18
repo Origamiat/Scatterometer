@@ -23,7 +23,7 @@ class ControlPage(QWidget):
         self.ui = Ui_ControlPage()
         self.ui.setupUi(self)
 
-        self.wafer = WaferVisualizer(wafer_radius_mm=300.0, show_export_button=False)
+        self.wafer = WaferVisualizer(wafer_radius_mm=12.5, show_export_button=False)
         self.graph = GraphVisualizer(x_label="Sample", y_label="Intensity")
         embed_widget(self.ui.wafer_placeholder, self.wafer)
         embed_widget(self.ui.graph_placeholder, self.graph)

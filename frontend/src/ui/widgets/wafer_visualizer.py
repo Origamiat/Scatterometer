@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
 
 
 class WaferVisualizer(QWidget):
-    def __init__(self, wafer_radius_mm: float = 300.0, show_export_button: bool = True, parent=None):
+    def __init__(self, wafer_radius_mm: float = 12.5, show_export_button: bool = True, parent=None):
         super().__init__(parent)
 
         self._plot = pg.PlotWidget()
@@ -38,10 +38,13 @@ class WaferVisualizer(QWidget):
         self.set_wafer_radius(wafer_radius_mm)
 
     def set_wafer_radius(self, radius_mm: float) -> None:
-        theta = np.linspace(0, 2 * np.pi, 256)  # not really a circle, but good enough for visualization (dihectapentacontahexagon)
-        self._outline.setData(radius_mm * np.cos(theta), radius_mm * np.sin(theta))
-        self._plot.setXRange(-radius_mm, radius_mm)
-        self._plot.setYRange(-radius_mm, radius_mm)
+            theta = np.linspace(0, 2 * np.pi, 256)
+            self._outline.setData(
+                radius_mm + radius_mm * np.cos(theta),
+                radius_mm + radius_mm * np.sin(theta),
+            )
+            self._plot.setXRange(0, 2 * radius_mm)
+            self._plot.setYRange(0, 2 * radius_mm)
 
     def set_particles(
         self,
