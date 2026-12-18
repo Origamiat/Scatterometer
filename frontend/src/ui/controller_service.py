@@ -21,9 +21,9 @@ class ControllerService(QObject):
     scan_started = Signal(object)                          # WaferScanConfig | LineScanConfig
     line_completed = Signal(int, int, object)              # (line_idx, total_lines, ProcessedLine)
     scan_finished = Signal(object)                         # ScanRecord
-    error_occurred = Signal(str)                           # error message for toast / log
+    error_occurred = Signal(Exception)                           # error message for toast / log
     _raw_scan_done = Signal(object, object)                # (ScanConfig, list[ProcessedLine])
-    _raw_scan_error = Signal(str)
+    _raw_scan_error = Signal(Exception)
 
     def __init__(
         self,
@@ -89,7 +89,7 @@ class ControllerService(QObject):
                 on_line_complete=lambda idx, total, line: self.line_completed.emit(idx, total, line),
             ),
             on_done=lambda lines: self._raw_scan_done.emit(cfg, lines),
-            on_error=lambda exc: self._raw_scan_error.emit(str(exc)),
+            on_error=lambda exc: self._raw_scan_error.emit(exc),
         )
 
     def start_line_scan(self, cfg: LineScanConfig) -> None:
@@ -105,7 +105,7 @@ class ControllerService(QObject):
         self._controller.run_async(
             lambda: self._controller.scan_line(cfg),
             on_done=on_line_done,
-            on_error=lambda exc: self._raw_scan_error.emit(str(exc)),
+            on_error=lambda exc: self._raw_scan_error.emit(exc),
         )
 
     def emergency_stop(self) -> None:
@@ -125,7 +125,7 @@ class ControllerService(QObject):
     def _run(self, fn) -> None:
         self._controller.run_async(
             fn,
-            on_error=lambda exc: self.error_occurred.emit(str(exc)),
+            on_error=lambda exc: self.error_occurred.emit(exc),
         )
 
     def _poll_status(self) -> None:
@@ -155,6 +155,6 @@ class ControllerService(QObject):
         )
         self.scan_finished.emit(record)
 
-    def _on_scan_error_gui_thread(self, message: str) -> None:
+    def _on_scan_error_gui_thread(self, error: Exception) -> None:
         self._live_timer.stop()
-        self.error_occurred.emit(message)
+        self.error_occurred.emit(KeyError)

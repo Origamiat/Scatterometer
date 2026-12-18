@@ -205,7 +205,7 @@ class StageInterface(ABC):
             self.configure_x_trigger(
                 x_start_mm=plan.x_start_mm,
                 x_end_mm=plan.x_end_mm,
-                step_mm=trigger_step_mm,
+                step_mm=plan.trigger_step_mm,
             )
 
             # A function to call after the stage is armed and ready to run, e.g. to tell the Teensy to start scanning

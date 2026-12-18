@@ -7,6 +7,7 @@ from .pages.control_page import ControlPage
 from .pages.results_page import ResultsPage
 from .pages.calibration_page import CalibrationPage
 from .pages.settings_page import SettingsPage
+import traceback
 
 
 class MainWindow(QMainWindow):
@@ -22,7 +23,7 @@ class MainWindow(QMainWindow):
             lambda _idx, _total, line: self.scan_store.append_line(line)
         )
         self.controller.scan_finished.connect(self.scan_store.finish_active_scan)
-        self.controller.error_occurred.connect(lambda msg: print(f"[CONTROLLER ERROR] {msg}"))
+        self.controller.error_occurred.connect(lambda error: traceback.print_exception(error))
 
         self._setup_pages()
         self._setup_navigation()
