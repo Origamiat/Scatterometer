@@ -100,6 +100,8 @@ class ControllerService(QObject):
             self.line_completed.emit(0, 1, line)
             self._raw_scan_done.emit(cfg, [line])
 
+        # config = LineScanConfig
+
         self._controller.run_async(
             lambda: self._controller.scan_line(cfg),
             on_done=on_line_done,
@@ -134,6 +136,7 @@ class ControllerService(QObject):
 
     def _poll_live_waveform(self) -> None:
         x, y, peak = self._controller.get_live_waveform(max_samples=10_240)
+        print(len(y))
         if len(y) > 0:
             self.live_waveform_updated.emit(x, y, peak)
 

@@ -120,7 +120,7 @@ class ScatterometerController:
         """Instant, thread-safe snapshot (safe to call from UI timer every 50-100 ms)."""
         with self._status_lock:
             x, y = self._position if self._position is not None else (None, None)
-            speed = self._stage.get_speed() if self._stage.is_connected else None
+            # speed = self._stage.get_speed() if self._stage.is_connected else None
             return SystemStatus(
                 state=self._state,
                 x_mm=x,
