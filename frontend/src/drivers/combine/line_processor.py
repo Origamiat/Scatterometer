@@ -66,7 +66,7 @@ class LineProcessor:
         intensities = np.concatenate([pkt.intensities for pkt in packets])
 
         x_mm = np.linspace(plan.x_start_mm, plan.x_end_mm, num=len(intensities))
-        particles = self.detect_particles(intensities, x_mm, threshold=300, min_width=5)
+        particles = self.detect_particles(intensities, x_mm, plan.y_mm, threshold=300, min_width=5)
 
         return ProcessedLine(
             plan=plan,
@@ -84,6 +84,7 @@ class LineProcessor:
         self,
         intensities: np.ndarray,
         x_mm1: np.ndarray,
+        y_mm: float,
         threshold: float,
         min_width: int = 1,
     ) -> list[DetectedParticle]:
@@ -104,7 +105,7 @@ class LineProcessor:
         ends = np.flatnonzero(edges == -1)
 
         particles: list[DetectedParticle] = []
-        y_pos = float(line.y_mm)
+        y_pos = float(y_mm)
 
         for start, end in zip(starts, ends):
             if (end - start) < min_width:
