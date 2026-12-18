@@ -15,7 +15,7 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout,
+from PySide6.QtWidgets import (QApplication, QDoubleSpinBox, QFrame, QGridLayout,
     QGroupBox, QHBoxLayout, QLabel, QPushButton,
     QSizePolicy, QSpacerItem, QVBoxLayout, QWidget)
 
@@ -42,14 +42,10 @@ class Ui_CalibrationPage(object):
 
         self.horizontalLayout_step.addWidget(self.label_step)
 
-        self.combo_jog_step = QComboBox(self.group_stage_jog)
-        self.combo_jog_step.addItem("")
-        self.combo_jog_step.addItem("")
-        self.combo_jog_step.addItem("")
-        self.combo_jog_step.addItem("")
-        self.combo_jog_step.setObjectName(u"combo_jog_step")
+        self.spn_step_size_mm = QDoubleSpinBox(self.group_stage_jog)
+        self.spn_step_size_mm.setObjectName(u"spn_step_size_mm")
 
-        self.horizontalLayout_step.addWidget(self.combo_jog_step)
+        self.horizontalLayout_step.addWidget(self.spn_step_size_mm)
 
 
         self.verticalLayout_jog.addLayout(self.horizontalLayout_step)
@@ -68,11 +64,11 @@ class Ui_CalibrationPage(object):
 
         self.gridLayout_jog.addWidget(self.btn_jog_x_neg, 1, 0, 1, 1)
 
-        self.btn_jog_home = QPushButton(self.group_stage_jog)
-        self.btn_jog_home.setObjectName(u"btn_jog_home")
-        self.btn_jog_home.setMinimumSize(QSize(75, 40))
+        self.btn_home = QPushButton(self.group_stage_jog)
+        self.btn_home.setObjectName(u"btn_home")
+        self.btn_home.setMinimumSize(QSize(75, 40))
 
-        self.gridLayout_jog.addWidget(self.btn_jog_home, 1, 1, 1, 1)
+        self.gridLayout_jog.addWidget(self.btn_home, 1, 1, 1, 1)
 
         self.btn_jog_x_pos = QPushButton(self.group_stage_jog)
         self.btn_jog_x_pos.setObjectName(u"btn_jog_x_pos")
@@ -108,6 +104,11 @@ class Ui_CalibrationPage(object):
 
 
         self.layout_left_controls.addWidget(self.group_laser_override)
+
+        self.btn_read_sensor = QPushButton(CalibrationPage)
+        self.btn_read_sensor.setObjectName(u"btn_read_sensor")
+
+        self.layout_left_controls.addWidget(self.btn_read_sensor)
 
         self.verticalSpacer = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
 
@@ -164,20 +165,16 @@ class Ui_CalibrationPage(object):
 
     def retranslateUi(self, CalibrationPage):
         self.group_stage_jog.setTitle(QCoreApplication.translate("CalibrationPage", u"Manual Stage Jogging", None))
-        self.label_step.setText(QCoreApplication.translate("CalibrationPage", u"Step Size", None))
-        self.combo_jog_step.setItemText(0, QCoreApplication.translate("CalibrationPage", u"0.01 mm (10 um)", None))
-        self.combo_jog_step.setItemText(1, QCoreApplication.translate("CalibrationPage", u"0.10 mm (100 um)", None))
-        self.combo_jog_step.setItemText(2, QCoreApplication.translate("CalibrationPage", u"1.00 mm", None))
-        self.combo_jog_step.setItemText(3, QCoreApplication.translate("CalibrationPage", u"10.0 mm", None))
-
+        self.label_step.setText(QCoreApplication.translate("CalibrationPage", u"Step Size (mm)", None))
         self.btn_jog_y_pos.setText(QCoreApplication.translate("CalibrationPage", u"+Y (Up)", None))
         self.btn_jog_x_neg.setText(QCoreApplication.translate("CalibrationPage", u"-X (Left)", None))
-        self.btn_jog_home.setText(QCoreApplication.translate("CalibrationPage", u"Home", None))
+        self.btn_home.setText(QCoreApplication.translate("CalibrationPage", u"Home", None))
         self.btn_jog_x_pos.setText(QCoreApplication.translate("CalibrationPage", u"+X (Right)", None))
         self.btn_jog_y_neg.setText(QCoreApplication.translate("CalibrationPage", u"-Y (Down)", None))
         self.btn_example_line_scan.setText(QCoreApplication.translate("CalibrationPage", u"Example Scan", None))
         self.group_laser_override.setTitle(QCoreApplication.translate("CalibrationPage", u"Diagnostics", None))
         self.btn_measure_noise_floor.setText(QCoreApplication.translate("CalibrationPage", u"Sample Dark Noise Floor", None))
+        self.btn_read_sensor.setText(QCoreApplication.translate("CalibrationPage", u"Read Sensor", None))
         self.group_cal_scope.setTitle(QCoreApplication.translate("CalibrationPage", u"Graph", None))
         self.lbl_cal_rms_noise.setText(QCoreApplication.translate("CalibrationPage", u"Noise: 0.19 mV", None))
         self.lbl_cal_peak_v.setText(QCoreApplication.translate("CalibrationPage", u"Peak Amplitude: 0.00 mV", None))

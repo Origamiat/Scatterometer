@@ -24,13 +24,12 @@ class StageConfig:
     x_limits_mm: tuple[float, float] = (0.0, 12.0) #How far the stage can move in mm. Default is 12mm for the KDC101 stage.
     y_limits_mm: tuple[float, float] = (0.0, 12.0)
     # Use "stage" for auto-detection, a model string like "MTS50-Z8",
-    x_scale: str | float = "stage" # scale factor, required by thorlabs library. Leave as "stage" to auto-detect from the controller, or specify a float for custom mm units.
-    y_scale: str | float = "stage"
+    x_scale: str = "stage" # scale factor, required by thorlabs library. Leave as "stage" to auto-detect from the controller, or specify a float for custom mm units.
+    y_scale: str = "stage"
     default_velocity_mm_s: float = 1.0 # Velocity after acceleration 
     default_accel_mm_s2: float = 2.0 # Acceleration to get to default velocity 
     trigger_pulse_width_s: float = 0.001    # 1 ms TTL pulse on TRIG1
     ramp_margin_mm: float = 0.5             # Extra margin beyond v^2 / (2a) (which is below.)
-    _distance_to_speed = default_velocity_mm_s ** 2 / (2.0 * default_accel_mm_s2) + ramp_margin_mm 
 
 
 @dataclass(frozen=True)
@@ -158,7 +157,7 @@ class StageInterface(ABC):
         else:
             if trigger_step_mm <= 0:
                 raise ValueError("trigger_step_mm must be positive.")
-            num_triggers = int(math.floor(span_mm / trigger_step_mm)) + 1
+            num_triggers = int(math.floor(span_mm / trigger_step_mm + 1e-9)) + 1
             actual_step = trigger_step_mm
 
         return LineScanPlan(
@@ -176,12 +175,7 @@ class StageInterface(ABC):
 
     def run_line_scan(
         self,
-        y_mm: float,
-        x_start_mm: float,
-        x_end_mm: float,
-        speed_mm_s: float,
-        accel_mm_s2: float | None = None,
-        trigger_step_mm: float | None = None,
+        plan: LineScanPlan,
         on_armed: Callable[[LineScanPlan], None] | None = None,
     ) -> LineScanPlan:
         """Execute a planned line scan.
@@ -192,14 +186,6 @@ class StageInterface(ABC):
           5. Sweep across to x_lead_out at constant velocity
           6. Disable TRIG1 and restore default travel velocity
         """
-        plan = self.plan_line_scan(
-            y_mm=y_mm,
-            x_start_mm=x_start_mm,
-            x_end_mm=x_end_mm,
-            speed_mm_s=speed_mm_s,
-            accel_mm_s2=accel_mm_s2,
-            trigger_step_mm=trigger_step_mm,
-        )
 
         # Disable triggers before positioning so crossing x_start won't misfire
         self.disable_x_trigger()

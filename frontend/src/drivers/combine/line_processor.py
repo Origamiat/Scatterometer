@@ -12,6 +12,12 @@ class PacketFlags(IntFlag):
     LINE_END = 1 << 1
     OVERFLOW = 1 << 2
 
+@dataclass(frozen=True)
+class DetectedParticle:
+    x_mm: float
+    y_mm: float
+    # add intensity and such later
+
 
 @dataclass(frozen=True)
 class ProcessedLine:
@@ -22,6 +28,7 @@ class ProcessedLine:
     dropped_packet_count: int
     had_overflow: bool
     packet_count: int
+    particles: list[DetectedParticle]
 
 
 class LineProcessor:
@@ -59,6 +66,7 @@ class LineProcessor:
         intensities = np.concatenate([pkt.intensities for pkt in packets])
 
         x_mm = np.linspace(plan.x_start_mm, plan.x_end_mm, num=len(intensities))
+        particles = self.detect_particles(intensities, x_mm, threshold=300, min_width=5)
 
         return ProcessedLine(
             plan=plan,
@@ -68,4 +76,49 @@ class LineProcessor:
             dropped_packet_count=dropped,
             had_overflow=had_overflow,
             packet_count=len(packets),
+            particles=particles,
         )
+        
+
+    def detect_particles(
+        self,
+        intensities: np.ndarray,
+        x_mm1: np.ndarray,
+        threshold: float,
+        min_width: int = 1,
+    ) -> list[DetectedParticle]:
+        intensities = np.asarray(intensities, dtype=np.float64)
+        x_mm = np.asarray(x_mm1, dtype=np.float64)
+        if intensities.shape != x_mm.shape or intensities.ndim != 1 or intensities.size == 0:
+            return []
+        if min_width < 1:
+            raise ValueError("min_width must be >= 1")
+
+        mask = np.isfinite(intensities) & (intensities > threshold)
+        if not np.any(mask):
+            return []
+
+        padded = np.concatenate(([False], mask, [False])).astype(np.int8)
+        edges = np.diff(padded)
+        starts = np.flatnonzero(edges == 1)
+        ends = np.flatnonzero(edges == -1)
+
+        particles: list[DetectedParticle] = []
+        y_pos = float(line.y_mm)
+
+        for start, end in zip(starts, ends):
+            if (end - start) < min_width:
+                continue
+
+            seg_x = x_mm[start:end]
+            seg_i = intensities[start:end]
+            weights = np.maximum(seg_i - threshold, 0.0)
+            total_w = float(weights.sum())
+
+            if total_w > 0.0 and np.isfinite(total_w):
+                x_pos = float(np.dot(seg_x, weights) / total_w)
+            else:
+                x_pos = float(seg_x[int(np.argmax(seg_i))])
+
+            particles.append(DetectedParticle(x_pos, y_pos))
+        return particles

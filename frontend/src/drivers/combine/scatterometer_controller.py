@@ -5,7 +5,7 @@ from enum import Enum
 import queue
 import threading
 import time
-from typing import Callable, Iterator, Literal, TypeVar
+from typing import Callable, Generator, Literal, TypeVar
 from collections import deque
 import numpy as np
 
@@ -36,7 +36,6 @@ class SystemStatus:
     y_mm: float | None
     laser_on: bool
     sensor_on: bool
-    speed_mm_s: float | None = None
 
     @property
     def is_connected(self) -> bool:
@@ -79,9 +78,8 @@ class LineScanConfig:
 
 
 class ScatterometerController:
-
-    _POST_SWEEP_DRAIN_S = 0.15
-    _POLL_INTERVAL_S = 0.15
+    _POST_SWEEP_DRAIN_S = 0.15 # how long to wait after the last packet before assuming the sweep is done (seconds)
+    _POLL_INTERVAL_S = 0.15 # how often to poll the stage for position updates (seconds)
 
     def __init__(
         self,
@@ -115,12 +113,10 @@ class ScatterometerController:
     def is_connected(self) -> bool:
         return self._stage.is_connected and self._scanner.is_connected
 
-    @property
+    @property #TODO: check if lock needed
     def status(self) -> SystemStatus:
-        """Instant, thread-safe snapshot (safe to call from UI timer every 50-100 ms)."""
         with self._status_lock:
             x, y = self._position if self._position is not None else (None, None)
-            speed = self._stage.get_speed() if self._stage.is_connected else None
             return SystemStatus(
                 state=self._state,
                 x_mm=x,
@@ -128,28 +124,6 @@ class ScatterometerController:
                 laser_on=self._laser_on,
                 sensor_on=self._sensor_on,
             )
-
-    def run_async(
-        self,
-        fn: Callable[[], T],
-        on_done: Callable[[T], None] | None = None,
-        on_error: Callable[[Exception], None] | None = None,
-    ) -> Future[T]:
-        """Run any controller method off the UI thread without managing threads in the UI."""
-        def wrapped() -> T:
-            try:
-                result = fn()
-            except Exception as exc:
-                if on_error is not None:
-                    on_error(exc)
-                raise
-            if on_done is not None:
-                on_done(result)
-            return result
-
-        return self._executor.submit(wrapped)
-
-    # --- Lifecycle & Safety ---
 
     def connect(self) -> None:
         """Connect both subsystems and start background position polling."""
@@ -165,14 +139,14 @@ class ScatterometerController:
                     self._state = ControllerState.IDLE
                 self._start_poller()
             except Exception as exc:
-                self._teardown()
+                self._shutdown()
                 raise ControllerError(f"Hardware connection failed: {exc}") from exc
 
     def disconnect(self) -> None:
-        """Stop poller, safely power down laser/sensor, stop motion, and disconnect."""
+        """Stop safely."""
         self._abort_event.set()
         self._stop_poller_thread()
-        self._teardown()
+        self._shutdown()
 
     def close(self) -> None:
         """Call once on app exit to disconnect hardware and shut down the worker."""
@@ -180,18 +154,21 @@ class ScatterometerController:
         self._executor.shutdown(wait=False)
 
     def emergency_stop(self) -> None:
-        """Thread-safe immediate stop; never blocks on _op_lock."""
+        """immediate stop"""
         self._abort_event.set()
-        self._safe_call(lambda: self._stage.stop(immediate=True))
-        if self._scanner.is_connected:
-            self._safe_call(self._scanner.abort)
-            self._safe_call(lambda: self.set_laser(False))
-            self._safe_call(lambda: self.set_sensor(False))
+        try:
+            self._stage.stop(immediate=True)
+            if self._scanner.is_connected:
+                self._scanner.abort()
+                self.set_laser(False)
+                self.set_sensor(False)
+        except Exception:
+            pass
 
-    # --- Individual Stage & Microprocessor Controls (Facade) ---
+   # Stage Control Methods
 
+    # Preferably use status property instead of get_position(), as it is updated in the background.
     def get_position(self) -> tuple[float, float]:
-        """Read fresh (x_mm, y_mm) from stage and refresh cached status."""
         self._require_connected()
         pos = self._stage.get_position()
         with self._status_lock:
@@ -199,7 +176,7 @@ class ScatterometerController:
         return pos
 
     def home(self) -> None:
-        """Home both axes with laser forced off."""
+        """Home both axes with laser off"""
         with self._operation(ControllerState.HOMING):
             self.set_laser(False)
             self._stage.home(wait=True)
@@ -218,8 +195,11 @@ class ScatterometerController:
         accel_mm_s2: float,
         axis: Literal["x", "y", "both"] = "both",
     ) -> None:
-        with self._operation(ControllerState.MOVING):
+        with self._operation(ControllerState.MOVING): #TODO: change. It is not necessaraly moving when setting profile.
             self._stage.set_motion_profile(velocity_mm_s, accel_mm_s2, axis=axis)
+
+
+# Scanner Control Methods
 
     def set_laser(self, enabled: bool) -> None:
         self._require_connected()
@@ -237,23 +217,16 @@ class ScatterometerController:
         self._require_connected()
         self._scanner.abort()
 
+    # Controller Scan Methods
+
     def scan_line(
         self,
         cfg: LineScanConfig
     ) -> ProcessedLine:
-        """Execute one hardware-triggered scan line and return aligned intensity data."""
+        """Execute a scan line and returns aligned intensity data."""
         with self._operation(ControllerState.SCANNING):
             self._abort_event.clear()
-            return self._scan_line_unlocked(
-                y_mm=cfg.y_mm,
-                x_start_mm= cfg.x_start_mm,
-                x_end_mm=cfg.x_end_mm,
-                speed_mm_s=cfg.scan_speed_mm_s,
-                sample_rate_hz=cfg.sample_rate_hz,
-                scan_flags=cfg.scan_flags,
-                accel_mm_s2=cfg.accel_mm_s2,
-                trigger_step_mm=cfg.trigger_step_mm,
-            )
+            return self._scan_line_unlocked(cfg)
 
     def scan_wafer(
         self,
@@ -279,25 +252,46 @@ class ScatterometerController:
                     reverse = cfg.serpentine and (idx % 2 == 1)
                     x0 = cfg.x_end_mm if reverse else cfg.x_start_mm
                     x1 = cfg.x_start_mm if reverse else cfg.x_end_mm
-
-                    line = self._scan_line_unlocked(
+                    lcfg = LineScanConfig(
                         y_mm=y_mm,
                         x_start_mm=x0,
                         x_end_mm=x1,
-                        speed_mm_s=cfg.scan_speed_mm_s,
+                        scan_speed_mm_s=cfg.scan_speed_mm_s,
                         sample_rate_hz=cfg.sample_rate_hz,
                         scan_flags=cfg.scan_flags,
                         accel_mm_s2=cfg.accel_mm_s2,
                         trigger_step_mm=cfg.trigger_step_mm,
                     )
+                    line = self._scan_line_unlocked(lcfg)
                     results.append(line)
                     if on_line_complete is not None:
                         on_line_complete(idx, len(y_positions), line)
             finally:
-                self._safe_call(lambda: self.set_laser(False))
-                self._safe_call(lambda: self.set_sensor(False))
+                self.set_laser(False)
+                self.set_sensor(False)
 
         return results
+
+    def run_async(
+        self,
+        fn: Callable[[], T],
+        on_done: Callable[[T], None] | None = None,
+        on_error: Callable[[Exception], None] | None = None,
+    ) -> Future[T]:
+        def wrapped() -> T:
+            try:
+                result = fn()
+            except Exception as exc:
+                if on_error is not None:
+                    on_error(exc)
+                raise
+            if on_done is not None:
+                on_done(result)
+            return result
+
+        return self._executor.submit(wrapped)
+
+    # Live graphing
 
     def get_live_waveform(self, max_samples: int = 10_240) -> tuple[np.ndarray, np.ndarray, float]:
         """Return (sample_indices, intensities, peak_value) for the 30 FPS live graph."""
@@ -311,29 +305,22 @@ class ScatterometerController:
         y = np.concatenate(chunks)
         if len(y) > max_samples:
             y = y[-max_samples:]
-        x = np.arange(cursor - len(y), cursor, dtype=np.float32)
+        x = np.arange(cursor - len(y), cursor, dtype=np.float32) #TODO: check this
         return x, y.astype(np.float32, copy=False), peak
 
-    # --- Internal Implementation ---
+    # Helpers and internal methods
 
     def _scan_line_unlocked(
         self,
-        y_mm: float,
-        x_start_mm: float,
-        x_end_mm: float,
-        speed_mm_s: float,
-        sample_rate_hz: int,
-        scan_flags: int,
-        accel_mm_s2: float | None,
-        trigger_step_mm: float | None,
+        cfg: LineScanConfig
     ) -> ProcessedLine:
-        self._stage.plan_line_scan(
-            y_mm=y_mm,
-            x_start_mm=x_start_mm,
-            x_end_mm=x_end_mm,
-            speed_mm_s=speed_mm_s,
-            accel_mm_s2=accel_mm_s2,
-            trigger_step_mm=trigger_step_mm,
+        plan = self._stage.plan_line_scan(
+            y_mm=cfg.y_mm,
+            x_start_mm=cfg.x_start_mm,
+            x_end_mm=cfg.x_end_mm,
+            speed_mm_s=cfg.scan_speed_mm_s,
+            accel_mm_s2=cfg.accel_mm_s2,
+            trigger_step_mm=cfg.trigger_step_mm,
         )
 
         self._scanner.clear_queues()
@@ -352,26 +339,21 @@ class ScatterometerController:
             if self._abort_event.is_set():
                 raise ControllerError("Scan aborted before arming Teensy.")
             collector.start()
-            self._scanner.run_scan(scan_rate=sample_rate_hz, flags=scan_flags)
+            self._scanner.run_scan(scan_rate=cfg.sample_rate_hz, flags=cfg.scan_flags)
 
         try:
-            plan = self._stage.run_line_scan(
-                y_mm=y_mm,
-                x_start_mm=x_start_mm,
-                x_end_mm=x_end_mm,
-                speed_mm_s=speed_mm_s,
-                accel_mm_s2=accel_mm_s2,
-                trigger_step_mm=trigger_step_mm,
+            self._stage.run_line_scan(
+                plan = plan,
                 on_armed=on_stage_armed,
             )
         except Exception:
             sweep_done.set()
             if collector.is_alive():
                 collector.join(timeout=1.0)
-            self._safe_call(self._scanner.abort)
+            self._scanner.abort
             raise
 
-        sweep_done.set()
+        sweep_done.set() #TODO: verify if this works. had some bugs with it. May never reach this line. 
         if collector.is_alive():
             collector.join(timeout=2.0)
 
@@ -413,7 +395,7 @@ class ScatterometerController:
             collector_error.append(exc)
 
     @contextmanager
-    def _operation(self, state: ControllerState) -> Iterator[None]:
+    def _operation(self, state: ControllerState) -> Generator[None, None, None]:
         self._require_connected()
         if not self._op_lock.acquire(blocking=False):
             raise ControllerError(f"Controller is busy ({self.status.state.value}).")
@@ -423,7 +405,7 @@ class ScatterometerController:
             yield
         finally:
             if self._stage.is_connected:
-                self._safe_call(self._refresh_cached_position)
+                self._refresh_cached_position()
             with self._status_lock:
                 self._state = ControllerState.IDLE if self.is_connected else ControllerState.DISCONNECTED
             self._op_lock.release()
@@ -446,7 +428,7 @@ class ScatterometerController:
     def _poll_position_loop(self) -> None:
         while not self._stop_poller.is_set():
             if self._stage.is_connected:
-                self._safe_call(self._refresh_cached_position)
+                self._refresh_cached_position()
             self._stop_poller.wait(self._POLL_INTERVAL_S)
 
     def _refresh_cached_position(self) -> None:
@@ -454,14 +436,14 @@ class ScatterometerController:
         with self._status_lock:
             self._position = pos
 
-    def _teardown(self) -> None:
+    def _shutdown(self) -> None:
         if self._scanner.is_connected:
-            self._safe_call(lambda: self._scanner.set_laser(False))
-            self._safe_call(lambda: self._scanner.set_sensor(False))
-            self._safe_call(self._scanner.disconnect)
+            self._scanner.set_laser(False)
+            self._scanner.set_sensor(False)
+            self._scanner.disconnect
         if self._stage.is_connected:
-            self._safe_call(lambda: self._stage.stop(immediate=False))
-            self._safe_call(self._stage.disconnect)
+            self._stage.stop(immediate=False)
+            self._stage.disconnect
         with self._status_lock:
             self._state = ControllerState.DISCONNECTED
             self._position = None
@@ -481,13 +463,6 @@ class ScatterometerController:
                 break
         if codes:
             raise ScannerError(f"Teensy reported error codes during scan: {codes}")
-
-    @staticmethod
-    def _safe_call(fn: Callable[[], None]) -> None:
-        try:
-            fn()
-        except Exception:
-            pass
 
     @staticmethod
     def _build_y_positions(y_start: float, y_end: float, step: float) -> list[float]:

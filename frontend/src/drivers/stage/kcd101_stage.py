@@ -1,4 +1,5 @@
 from pylablib.devices import Thorlabs
+from pylablib.devices.Thorlabs import KinesisMotor
 from .stage_interface import StageInterface, StageConfig, StageError
 from typing import Literal
 import math
@@ -11,8 +12,8 @@ class KDC101Stage(StageInterface):
 
     def __init__(self, config: StageConfig) -> None:
         super().__init__(config)
-        self._x = None
-        self._y = None
+        self._x: KinesisMotor | None = None
+        self._y: KinesisMotor | None = None
         self._x_mm_per_unit: float = 1.0
         self._y_mm_per_unit: float = 1.0
 
@@ -60,6 +61,7 @@ class KDC101Stage(StageInterface):
 
     def home(self, wait: bool = True, force: bool = True) -> None:
         self._require_connected()
+        assert self._x is not None and self._y is not None
         with self._lock:
             self.disable_x_trigger()
 

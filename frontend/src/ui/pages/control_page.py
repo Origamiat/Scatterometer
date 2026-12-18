@@ -69,10 +69,12 @@ class ControlPage(QWidget):
             self.wafer.clear()
             self.ui.lbl_count_total.setText("0")
             return
-
-        # particles = [p for line in record.lines for p in line.particles]
-        # self.wafer.set_particles(
-        #     np.array([p.x_mm for p in particles]),
-        #     np.array([p.y_mm for p in particles]),
-        # )
-        # self.ui.lbl_count_total.setText(str(len(particles)))
+        particles = [p for line in record.lines for p in line.particles]
+        if not particles:
+            self.wafer.clear()
+            self.ui.lbl_count_total.setText("0")
+            return
+        xs = np.array([p.x_mm for p in particles], dtype=np.float64)
+        ys = np.array([p.y_mm for p in particles], dtype=np.float64)
+        self.wafer.set_particles(xs, ys)
+        self.ui.lbl_count_total.setText(str(len(particles)))

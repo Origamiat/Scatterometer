@@ -42,33 +42,12 @@
           <item>
            <widget class="QLabel" name="label_step">
             <property name="text">
-             <string>Step Size</string>
+             <string>Step Size (mm)</string>
             </property>
            </widget>
           </item>
           <item>
-           <widget class="QComboBox" name="combo_jog_step">
-            <item>
-             <property name="text">
-              <string>0.01 mm (10 um)</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>0.10 mm (100 um)</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>1.00 mm</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>10.0 mm</string>
-             </property>
-            </item>
-           </widget>
+           <widget class="QDoubleSpinBox" name="spn_step_size_mm"/>
           </item>
          </layout>
         </item>
@@ -101,7 +80,7 @@
            </widget>
           </item>
           <item row="1" column="1">
-           <widget class="QPushButton" name="btn_jog_home">
+           <widget class="QPushButton" name="btn_home">
             <property name="minimumSize">
              <size>
               <width>75</width>
@@ -165,6 +144,13 @@
          </widget>
         </item>
        </layout>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btn_read_sensor">
+       <property name="text">
+        <string>Read Sensor</string>
+       </property>
       </widget>
      </item>
      <item>
