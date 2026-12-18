@@ -46,41 +46,38 @@ class KDC101Stage(StageInterface):
 
     def disconnect(self) -> None:
         with self._lock:
-            for axis_name, dev in (("X", self._x), ("Y", self._y)):
+            for dev in (self._x, self._y):
                 if dev is not None:
                     try:
-                        if axis_name == "X":
-                            self.disable_x_trigger()
+                        self._disable_triggers(dev)
                         dev.stop(immediate=False, sync=False)
                         dev.close()
-                    except Exception as exc:
-                        # logger.warning("Error closing KDC101 %s: %s", axis_name, exc)
+                    except Exception:
                         pass
             self._x = None
             self._y = None
 
     def home(self, wait: bool = True, force: bool = True) -> None:
-        self._require_connected()
-        assert self._x is not None and self._y is not None
+        x, y = self._require_connected()
         with self._lock:
             self.disable_x_trigger()
 
             # force=True makes re-homing run even if already homed
-            self._x.home(sync=False, force=force)
-            self._y.home(sync=False, force=force)
+            x.home(sync=False, force=force)
+            y.home(sync=False, force=force)
         if wait:
             time.sleep(0.1)  # Allow controller status bits to enter homing state
             self._wait_until(
-                lambda: not self._x.is_homing() and not self._y.is_homing(),
+                lambda: not x.is_homing() and not y.is_homing(),
                 timeout_s=90.0,
                 label="homing",
             )
 
     def get_position(self) -> tuple[float, float]:
-        self._require_connected()
+        x, y = self._require_connected()
         with self._lock:
-            x_mm = self._x.get_position(scale=True) * self._x_mm_per_unit
-            y_mm = self._y.get_position(scale=True) * self._y_mm_per_unit
+            x_mm = x.get_position(scale=True) * self._x_mm_per_unit
+            y_mm = y.get_position(scale=True) * self._y_mm_per_unit
             return (float(x_mm), float(y_mm))
 
     def set_motion_profile(
@@ -89,34 +86,34 @@ class KDC101Stage(StageInterface):
         accel_mm_s2: float,
         axis: Literal["x", "y", "both"] = "both",
     ) -> None:
-        self._require_connected()
+        x, y = self._require_connected()
         if velocity_mm_s <= 0 or accel_mm_s2 <= 0:
             raise ValueError("Velocity and acceleration must be positive.")
 
         with self._lock:
             if axis in ("x", "both"):
-                self._x.setup_velocity(
+                x.setup_velocity(
                     max_velocity=velocity_mm_s / self._x_mm_per_unit,
                     acceleration=accel_mm_s2 / self._x_mm_per_unit,
                     scale=True,
                 )
             if axis in ("y", "both"):
-                self._y.setup_velocity(
+                y.setup_velocity(
                     max_velocity=velocity_mm_s / self._y_mm_per_unit,
                     acceleration=accel_mm_s2 / self._y_mm_per_unit,
                     scale=True,
                 )
 
     def move_to(self, x_mm: float, y_mm: float, wait: bool = True) -> None:
-        self._require_connected()
+        x, y = self._require_connected()
         self._validate_bounds(x_mm, y_mm)
         with self._lock:
-            self._x.move_to(x_mm / self._x_mm_per_unit, scale=True)
-            self._y.move_to(y_mm / self._y_mm_per_unit, scale=True)
+            x.move_to(x_mm / self._x_mm_per_unit, scale=True)
+            y.move_to(y_mm / self._y_mm_per_unit, scale=True)
         if wait:
             time.sleep(0.05)
             self._wait_until(
-                lambda: not self._x.is_moving() and not self._y.is_moving(),
+                lambda: not x.is_moving() and not y.is_moving(),
                 timeout_s=60.0,
                 label="move_to",
             )
@@ -129,7 +126,7 @@ class KDC101Stage(StageInterface):
         pulse_width_s: float | None = None,
     ) -> tuple[float, int]:
         """Configure KDC101 X-axis TRIG1 to output 5V TTL pulses at exact positions."""
-        self._require_connected()
+        x, y = self._require_connected()
         span_mm = abs(x_end_mm - x_start_mm)
         if span_mm <= 1e-6:
             raise ValueError("x_start_mm and x_end_mm must differ.")
@@ -148,7 +145,7 @@ class KDC101Stage(StageInterface):
 
         with self._lock:
             if is_forward:
-                self._x.setup_kcube_trigpos(
+                x.setup_kcube_trigpos(
                     start_fw=start_u,
                     step_fw=step_u,
                     num_fw=num_pulses,
@@ -158,7 +155,7 @@ class KDC101Stage(StageInterface):
                 )
                 trig_mode = "out_pulse_fw"
             else:
-                self._x.setup_kcube_trigpos(
+                y.setup_kcube_trigpos(
                     start_bk=start_u,
                     step_bk=step_u,
                     num_bk=num_pulses,
@@ -168,37 +165,39 @@ class KDC101Stage(StageInterface):
                 )
                 trig_mode = "out_pulse_bk"
 
-            self._x.setup_kcube_trigio(trig1_mode=trig_mode, trig1_pol=True)
+            y.setup_kcube_trigio(trig1_mode=trig_mode, trig1_pol=True)
 
         return (actual_step_mm, num_pulses)
 
+    @staticmethod
+    def _disable_triggers(*motors: KinesisMotor) -> None:
+        for dev in motors:
+            dev.setup_kcube_trigio(
+                trig1_mode="off",
+                trig1_pol=True,
+                trig2_mode="off",
+                trig2_pol=True,
+            )
+
     def disable_x_trigger(self) -> None:
-        self._require_connected()
         with self._lock:
-            for name, dev in (("X", self._x), ("Y", self._y)):
-                res = dev.setup_kcube_trigio(
-                    trig1_mode="off",
-                    trig1_pol=True,
-                    trig2_mode="off",
-                    trig2_pol=True,
-                )
-                print(f"[DEBUG] {name} trigio after disable:", res) #TODO: remove debug print
+            x, y = self._require_connected()
+            self._disable_triggers(x, y)
 
     def stop(self, immediate: bool = False) -> None:
-        """Stop both axes safely without colliding with an in-flight serial read."""
-        if not self.is_connected:
-            return
-        with self._lock:
-            for dev in (self._x, self._y):
-                try:
-                    dev.stop(immediate=immediate, sync=False)
-                except Exception:
-                    pass
+            """Stop both axes safely without colliding with an in-flight serial read."""
+            with self._lock:
+                for dev in (self._x, self._y):
+                    if dev is not None:
+                        try:
+                            dev.stop(immediate=immediate, sync=False)
+                        except Exception:
+                            pass
 
-    def _require_connected(self) -> None:
-        if not self.is_connected:
+    def _require_connected(self) -> tuple[KinesisMotor, KinesisMotor]:
+        if self._x is None or self._y is None:
             raise StageError("KDC101 stages are not connected. Call connect() first.")
-
+        return self._x, self._y
 
     @staticmethod
     def _detect_mm_factor(motor, scale_cfg: str | float) -> float:
