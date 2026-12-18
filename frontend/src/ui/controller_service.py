@@ -157,4 +157,4 @@ class ControllerService(QObject):
 
     def _on_scan_error_gui_thread(self, error: Exception) -> None:
         self._live_timer.stop()
-        self.error_occurred.emit(KeyError)
+        self.error_occurred.emit(error)

@@ -354,8 +354,14 @@ class ScatterometerController:
             raise
 
         sweep_done.set() #TODO: verify if this works. had some bugs with it. May never reach this line. 
+
         if collector.is_alive():
-            collector.join(timeout=2.0)
+            collector.join(timeout=0.5)
+        if collector.is_alive():
+            self._scanner.abort()
+            self._abort_event.set()
+            collector.join(timeout=1.0)
+            self._abort_event.clear()
 
         if collector_error:
             raise ControllerError(f"Packet collection failed: {collector_error[0]}") from collector_error[0]
