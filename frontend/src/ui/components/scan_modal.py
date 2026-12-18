@@ -162,7 +162,7 @@ class ScanModal(QDialog):
 
     def _on_confirm(self) -> None:
         if self.ui.tab_mode.currentIndex() == 0:
-            self._result = self._build_custom_request()
+            self._result = self._plan_scan()
         else:
             item = self.ui.list_saved_scans.currentItem()
             if item is None:
